@@ -1,6 +1,6 @@
 # Debian 部署与定时更新
 
-> 🏠 [首页](https://github.com/anyliew/ww_resources/wiki/Home) ｜ 📖 [使用教程](https://github.com/anyliew/ww_resources/wiki/使用教程/快速开始) ｜ 📊 [资源统计](https://github.com/anyliew/ww_resources/wiki/统计/鸣潮角色面板图资源统计) ｜ 🔖 [角色对照](https://github.com/anyliew/ww_resources/wiki/参考/角色名称与ID对照表)
+> 🏠 [首页](https://github.com/anyliew/ww_resources/wiki/Home) ｜ 📖 [使用教程](https://github.com/anyliew/ww_resources/wiki/教程-快速开始) ｜ 📊 [资源统计](https://github.com/anyliew/ww_resources/wiki/鸣潮角色面板图资源统计) ｜ 🔖 [角色对照](https://github.com/anyliew/ww_resources/wiki/角色名称与ID对照表)
 
 目标：在服务器上留一份仓库副本，用一条命令把 `custom_role_pile/` 同步到插件数据目录，再交给定时任务自动跑。
 
@@ -121,5 +121,5 @@ apt install -y unzip && unzip -q ww_resources.zip
 
 ---
 
-返回：[快速开始](https://github.com/anyliew/ww_resources/wiki/使用教程/快速开始) ｜
-上一篇：[帮助图标](https://github.com/anyliew/ww_resources/wiki/使用教程/管理-帮助图标)
+返回：[快速开始](https://github.com/anyliew/ww_resources/wiki/教程-快速开始) ｜
+上一篇：[帮助图标](https://github.com/anyliew/ww_resources/wiki/教程-帮助图标)

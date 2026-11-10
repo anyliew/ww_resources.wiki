@@ -4,15 +4,20 @@
 ww_resources.wiki — 鸣潮角色面板图资源统计生成器
 
 扫描 ww_resources/custom_role_pile 下的角色目录，统计每个角色的图片数量与占用大小，
-角色名（中 / 英 / 韩 / 日）与性别通过 ww.nanoka.cc 查询，输出到 wiki 仓库的「统计/」目录。
+角色名（中 / 英 / 韩 / 日）与性别通过 ww.nanoka.cc 查询，输出到 wiki 仓库根目录。
 
 输出文件（全部自动生成，请勿手动编辑）：
-  统计/鸣潮角色面板图资源统计.md   总览：概览、分类占比、Top 10、待补齐提醒
-  统计/全部角色.md                 男女合计明细
-  统计/女性角色.md                 女性明细
-  统计/男性角色.md                 男性明细
-  统计/待补齐角色.md               图片数少于阈值的角色（提醒补齐）
-  统计/性别未知.md                 仅当存在性别未公开的角色时生成
+  鸣潮角色面板图资源统计.md   总览：概览、分类占比、Top 10、待补齐提醒
+  统计-全部角色.md            男女合计明细
+  统计-女性角色.md            女性明细
+  统计-男性角色.md            男性明细
+  统计-待补齐角色.md          图片数少于阈值的角色（提醒补齐）
+  统计-性别未知.md            仅当存在性别未公开的角色时生成
+  角色名称与ID对照表.md       ww.nanoka.cc 的自动快照
+
+注意：GitHub wiki 的页面名**不能包含 "/"**（会被重定向回首页），所以页面一律平铺在
+仓库根目录，用「统计-」等前缀做逻辑分组，由 _Sidebar.md 提供导航。
+images/、scripts/ 这类非页面目录不受此限制。
 
 数据来源（公开静态资源，无需鉴权）：
   - https://ww.nanoka.cc/character                                 当前数据版本（页面内 static.nanoka.cc/ww/<ver>/ 探测）
@@ -49,13 +54,13 @@ STATIC_BASE = "https://static.nanoka.cc/ww"
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}
 
 # 输出文件（相对 wiki 仓库根目录）
-OUT_OVERVIEW = "统计/鸣潮角色面板图资源统计.md"
-OUT_ALL = "统计/全部角色.md"
-OUT_FEMALE = "统计/女性角色.md"
-OUT_MALE = "统计/男性角色.md"
-OUT_LOW = "统计/待补齐角色.md"
-OUT_UNKNOWN = "统计/性别未知.md"
-OUT_CATALOG = "参考/角色名称与ID对照表.md"
+OUT_OVERVIEW = "鸣潮角色面板图资源统计.md"
+OUT_ALL = "统计-全部角色.md"
+OUT_FEMALE = "统计-女性角色.md"
+OUT_MALE = "统计-男性角色.md"
+OUT_LOW = "统计-待补齐角色.md"
+OUT_UNKNOWN = "统计-性别未知.md"
+OUT_CATALOG = "角色名称与ID对照表.md"
 
 # 改版前的旧文件，生成时顺手清理
 LEGACY_FILES = ["角色资源统计.md"]
@@ -245,9 +250,9 @@ class Ctx:
     def nav(self) -> str:
         return (
             f"🏠 [首页]({self.url('Home')}) ｜ "
-            f"📊 [统计总览]({self.url('统计/鸣潮角色面板图资源统计')}) ｜ "
-            f"📖 [使用教程]({self.url('使用教程/快速开始')}) ｜ "
-            f"🔖 [角色对照]({self.url('参考/角色名称与ID对照表')})"
+            f"📊 [统计总览]({self.url('鸣潮角色面板图资源统计')}) ｜ "
+            f"📖 [使用教程]({self.url('教程-快速开始')}) ｜ "
+            f"🔖 [角色对照]({self.url('角色名称与ID对照表')})"
         )
 
     def header(self, title: str, subtitle: str | None = None) -> str:
@@ -316,12 +321,12 @@ def build_overview(rows: list[dict], ctx: Ctx, low_threshold: int) -> str:
         return f"[{text}]({ctx.url(page)})"
 
     groups = [
-        ("全部角色（男女合计）", "统计/全部角色", rows),
-        ("女性角色", "统计/女性角色", female),
-        ("男性角色", "统计/男性角色", male),
+        ("全部角色（男女合计）", "统计-全部角色", rows),
+        ("女性角色", "统计-女性角色", female),
+        ("男性角色", "统计-男性角色", male),
     ]
     if unknown:
-        groups.append(("性别未知", "统计/性别未知", unknown))
+        groups.append(("性别未知", "统计-性别未知", unknown))
 
     out = [ctx.header(
         "鸣潮角色面板图资源统计",
@@ -354,7 +359,7 @@ def build_overview(rows: list[dict], ctx: Ctx, low_threshold: int) -> str:
     out.append(
         f"| 待补齐（< {low_threshold} 张） | {len(low)} | {sum(r['count'] for r in low)} "
         f"| {fmt_size(sum(r['size'] for r in low))} | {pct(sum(r['count'] for r in low))} "
-        f"| {link('统计/待补齐角色', '查看')} |"
+        f"| {link('统计-待补齐角色', '查看')} |"
     )
     out.append("")
 
@@ -371,7 +376,7 @@ def build_overview(rows: list[dict], ctx: Ctx, low_threshold: int) -> str:
         names = "、".join(f"{r['name']}（{r['count']} 张）" for r in low[:8])
         more = f" 等 **{len(low)}** 位" if len(low) > 8 else ""
         out.append(f"以下角色图片数量偏少，欢迎补充：{names}{more}。\n")
-        out.append(f"完整清单见 {link('统计/待补齐角色', '待补齐角色')}。\n")
+        out.append(f"完整清单见 {link('统计-待补齐角色', '待补齐角色')}。\n")
     else:
         out.append(f"当前所有角色图片数均 ≥ {low_threshold} 张，暂无需要补齐的角色。\n")
 

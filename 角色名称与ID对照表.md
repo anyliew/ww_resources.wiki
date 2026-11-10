@@ -4,7 +4,7 @@
 >
 > 最后更新：2026-11-10 22:39 (SGT) ｜ 数据版本：`3.8.5`（[ww.nanoka.cc](https://ww.nanoka.cc/character)） ｜ 统计目录：`custom_role_pile`
 
-🏠 [首页](https://github.com/anyliew/ww_resources/wiki/Home) ｜ 📊 [统计总览](https://github.com/anyliew/ww_resources/wiki/统计/鸣潮角色面板图资源统计) ｜ 📖 [使用教程](https://github.com/anyliew/ww_resources/wiki/使用教程/快速开始) ｜ 🔖 [角色对照](https://github.com/anyliew/ww_resources/wiki/参考/角色名称与ID对照表)
+🏠 [首页](https://github.com/anyliew/ww_resources/wiki/Home) ｜ 📊 [统计总览](https://github.com/anyliew/ww_resources/wiki/鸣潮角色面板图资源统计) ｜ 📖 [使用教程](https://github.com/anyliew/ww_resources/wiki/教程-快速开始) ｜ 🔖 [角色对照](https://github.com/anyliew/ww_resources/wiki/角色名称与ID对照表)
 
 角色 ID 与中 / 英 / 韩 / 日文名称以官方社区数据站 [ww.nanoka.cc](https://ww.nanoka.cc/character) 为准，本页只是它的自动快照；如需最新或更完整的信息（立绘、属性、武器等）请直接查阅该站点。
 
