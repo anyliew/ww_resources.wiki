@@ -14,6 +14,7 @@
 - [全部角色](https://github.com/anyliew/ww_resources/wiki/统计-全部角色)
 - [女性角色](https://github.com/anyliew/ww_resources/wiki/统计-女性角色)
 - [男性角色](https://github.com/anyliew/ww_resources/wiki/统计-男性角色)
+- [漂泊者（各形态）](https://github.com/anyliew/ww_resources/wiki/统计-漂泊者)
 - [待补齐角色](https://github.com/anyliew/ww_resources/wiki/统计-待补齐角色)
 
 **🔖 参考**

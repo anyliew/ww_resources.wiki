@@ -11,6 +11,7 @@ ww_resources.wiki — 鸣潮角色面板图资源统计生成器
   统计-全部角色.md            男女合计明细
   统计-女性角色.md            女性明细
   统计-男性角色.md            男性明细
+  统计-漂泊者.md              名字含「漂泊者」的角色（主角各元素 / 性别形态）
   统计-待补齐角色.md          图片数少于阈值的角色（提醒补齐）
   统计-性别未知.md            仅当存在性别未公开的角色时生成
   角色名称与ID对照表.md       ww.nanoka.cc 的自动快照
@@ -33,7 +34,9 @@ images/、scripts/ 这类非页面目录不受此限制。
 设计说明：
   - 仅使用标准库，GitHub Actions 无需 pip install；
   - 「最后更新」时间戳不参与变更判定，内容无变化时不写盘，避免无意义提交；
-  - 性别未公开（官方返回 "Stay tuned"）时归入「性别未知」，可用 OVERRIDES 或 --override 补充。
+  - 性别未公开（官方返回 "Stay tuned"）时归入「性别未知」，可用 OVERRIDES 或 --override 补充；
+  - 「漂泊者」是玩家主角，同一元素分男女两套立绘（如 1406 男 / 1408 女），
+    既计入男女分类，也额外汇总成独立页面便于核对，两者刻意重复统计。
 """
 from __future__ import annotations
 
@@ -58,6 +61,7 @@ OUT_OVERVIEW = "鸣潮角色面板图资源统计.md"
 OUT_ALL = "统计-全部角色.md"
 OUT_FEMALE = "统计-女性角色.md"
 OUT_MALE = "统计-男性角色.md"
+OUT_ROVER = "统计-漂泊者.md"
 OUT_LOW = "统计-待补齐角色.md"
 OUT_UNKNOWN = "统计-性别未知.md"
 OUT_CATALOG = "角色名称与ID对照表.md"
@@ -65,13 +69,27 @@ OUT_CATALOG = "角色名称与ID对照表.md"
 # 改版前的旧文件，生成时顺手清理
 LEGACY_FILES = ["角色资源统计.md"]
 
+# 本脚本管理的全部页面；某次未生成（例如「性别未知」已无人）时删掉残留文件，
+# 否则会留下过期数据。
+MANAGED_PAGES = [
+    OUT_OVERVIEW, OUT_ALL, OUT_FEMALE, OUT_MALE, OUT_ROVER,
+    OUT_LOW, OUT_UNKNOWN, OUT_CATALOG,
+]
+
 # 低于该图片数视为「待补齐」
 DEFAULT_LOW_THRESHOLD = 10
 
+# 名字里带这几个字的角色视为「漂泊者」（主角），额外单独汇总
+ROVER_KEYWORD = "漂泊者"
+
 # 官方档案尚未公开性别的角色（按 id 覆盖）。可随时用 --override 追加。
 OVERRIDES = {
-    "1512": "女",  # 莉莉：3.8.5 数据中 chara_info.sex 仍为 "Stay tuned"
+    "1512": "女",  # 莉莉：3.8.x 早期数据 chara_info.sex 为 "Stay tuned"，现已公开为「女」，保留兜底
 }
+
+
+def is_rover(row: dict) -> bool:
+    return ROVER_KEYWORD in str(row.get("name") or "")
 
 UA = "ww-resources-wiki-bot/1.1 (+https://github.com/anyliew/ww_resources)"
 SGT = timezone(timedelta(hours=8))  # 新加坡时间 = UTC+8
@@ -207,9 +225,14 @@ def cell(text: str) -> str:
     return str(text).replace("|", "\\|")
 
 
+def sex_cell(sex: str) -> str:
+    """性别列统一呈现：女 / 男 / 未知"""
+    return sex if sex in ("男", "女") else "未知"
+
+
 def table(rows: list[dict], low_threshold: int | None = None) -> str:
-    head = "| # | 角色 | 英文名 | 韩文名 | 日文名 | 角色 ID | 图片数量 | 图片大小 |"
-    align = "| ---: | --- | --- | --- | --- | ---: | ---: | ---: |"
+    head = "| # | 角色 | 英文名 | 韩文名 | 日文名 | 角色 ID | 性别 | 图片数量 | 图片大小 |"
+    align = "| ---: | --- | --- | --- | --- | ---: | :-: | ---: | ---: |"
     if low_threshold is not None:
         head += " 还需补足 |"
         align += " ---: |"
@@ -222,13 +245,15 @@ def table(rows: list[dict], low_threshold: int | None = None) -> str:
         total_size += r["size"]
         line = (
             f"| {i} | {cell(r['name'])} | {cell(r['en'])} | {cell(r['ko'])} | {cell(r['ja'])} "
-            f"| {r['id']} | {r['count']} | {fmt_size(r['size'])} |"
+            f"| {r['id']} | {sex_cell(r['sex'])} | {r['count']} | {fmt_size(r['size'])} |"
         )
         if low_threshold is not None:
             line += f" {max(0, low_threshold - r['count'])} |"
         lines.append(line)
 
-    footer = f"| | **合计（{len(rows)} 位）** | | | | | **{total_count}** | **{fmt_size(total_size)}** |"
+    footer = (
+        f"| | **合计（{len(rows)} 位）** | | | | | | **{total_count}** | **{fmt_size(total_size)}** |"
+    )
     if low_threshold is not None:
         footer += " |"
     lines.append(footer)
@@ -308,6 +333,7 @@ def build_overview(rows: list[dict], ctx: Ctx, low_threshold: int) -> str:
     female = [r for r in rows if r["sex"] == "女"]
     male = [r for r in rows if r["sex"] == "男"]
     unknown = [r for r in rows if r["sex"] == "未知"]
+    rover = sorted([r for r in rows if is_rover(r)], key=lambda r: int(r["id"]))
     low = sorted([r for r in rows if r["count"] < low_threshold], key=lambda r: (r["count"], int(r["id"])))
 
     total_count = sum(r["count"] for r in rows)
@@ -345,6 +371,10 @@ def build_overview(rows: list[dict], ctx: Ctx, low_threshold: int) -> str:
     out.append(f"| 图片总大小 | {fmt_size(total_size)} |")
     out.append(f"| 平均每角色 | {avg:.1f} 张 |")
     out.append(f"| 待补齐角色（< {low_threshold} 张） | {len(low)} 位 |")
+    out.append(
+        f"| 其中「{ROVER_KEYWORD}」各形态 | {len(rover)} 位 / "
+        f"{sum(r['count'] for r in rover)} 张 |"
+    )
     out.append("")
 
     out.append("## 分类统计\n")
@@ -357,6 +387,11 @@ def build_overview(rows: list[dict], ctx: Ctx, low_threshold: int) -> str:
             f"| {title} | {len(items)} | {cnt} | {fmt_size(size)} | {pct(cnt)} | {link(page, '查看')} |"
         )
     out.append(
+        f"| {ROVER_KEYWORD}（各形态，与男女分类重叠） | {len(rover)} "
+        f"| {sum(r['count'] for r in rover)} | {fmt_size(sum(r['size'] for r in rover))} "
+        f"| {pct(sum(r['count'] for r in rover))} | {link('统计-漂泊者', '查看')} |"
+    )
+    out.append(
         f"| 待补齐（< {low_threshold} 张） | {len(low)} | {sum(r['count'] for r in low)} "
         f"| {fmt_size(sum(r['size'] for r in low))} | {pct(sum(r['count'] for r in low))} "
         f"| {link('统计-待补齐角色', '查看')} |"
@@ -365,11 +400,27 @@ def build_overview(rows: list[dict], ctx: Ctx, low_threshold: int) -> str:
 
     top = sorted(rows, key=lambda r: (-r["count"], int(r["id"])))[:10]
     out.append("## 图片数量 Top 10\n")
-    out.append("| 排名 | 角色 | 角色 ID | 图片数量 | 图片大小 |")
-    out.append("| ---: | --- | ---: | ---: | ---: |")
+    out.append("| 排名 | 角色 | 角色 ID | 性别 | 图片数量 | 图片大小 |")
+    out.append("| ---: | --- | ---: | :-: | ---: | ---: |")
     for i, r in enumerate(top, 1):
-        out.append(f"| {i} | {cell(r['name'])} | {r['id']} | {r['count']} | {fmt_size(r['size'])} |")
+        out.append(
+            f"| {i} | {cell(r['name'])} | {r['id']} | {sex_cell(r['sex'])} "
+            f"| {r['count']} | {fmt_size(r['size'])} |"
+        )
     out.append("")
+
+    out.append(f"## 「{ROVER_KEYWORD}」概况\n")
+    if rover:
+        names = "、".join(f"{r['name']}（{sex_cell(r['sex'])}，{r['count']} 张）" for r in rover)
+        out.append(
+            f"主角「{ROVER_KEYWORD}」按元素与性别拆成多个角色 ID，共收录 **{len(rover)}** 个形态：{names}。\n"
+        )
+        out.append(
+            f"完整明细见 {link('统计-漂泊者', f'统计-{ROVER_KEYWORD}')}。"
+            "该页与男女分类**刻意重叠**，用于单独核对主角立绘是否补齐。\n"
+        )
+    else:
+        out.append(f"当前没有名字含「{ROVER_KEYWORD}」的角色目录。\n")
 
     out.append(f"## 待补齐提醒（< {low_threshold} 张）\n")
     if low:
@@ -411,16 +462,63 @@ def build_low_page(low: list[dict], ctx: Ctx, low_threshold: int) -> str:
         out.append(table(low, low_threshold))
         out.append("")
         out.append("## 按缺口排序\n")
-        out.append("| 角色 | 角色 ID | 现有 | 缺 |")
-        out.append("| --- | ---: | ---: | ---: |")
+        out.append("| 角色 | 角色 ID | 性别 | 现有 | 缺 |")
+        out.append("| --- | ---: | :-: | ---: | ---: |")
         for r in sorted(low, key=lambda x: (-(low_threshold - x["count"]), int(x["id"]))):
             out.append(
-                f"| {cell(r['name'])} | {r['id']} | {r['count']} | {low_threshold - r['count']} |"
+                f"| {cell(r['name'])} | {r['id']} | {sex_cell(r['sex'])} "
+                f"| {r['count']} | {low_threshold - r['count']} |"
             )
         out.append("")
     out.append(ctx.footer([
         f"- 补齐方式：把图片放进 `{ctx.pile_name}/<角色ID>/` 下对应子目录，"
         "推送后本页会自动更新。",
+    ]))
+    return _render(out)
+
+
+def build_rover_page(rover: list[dict], ctx: Ctx, low_threshold: int) -> str:
+    out = [ctx.header(
+        f"{ROVER_KEYWORD}（各形态）",
+        f"名字含「{ROVER_KEYWORD}」的角色单独汇总。主角每个元素有男 / 女两套立绘，"
+        "因此同一元素会出现两个 ID，这里一并列出方便核对是否成对补齐。",
+    )]
+    rover = sorted(rover, key=lambda r: int(r["id"]))
+    out.append(section(f"{ROVER_KEYWORD}各形态", rover, low_threshold=low_threshold))
+
+    if rover:
+        # 按元素（名字里「·」之后的部分）分组，检查男女是否成对
+        out.append("## 按元素核对\n")
+        out.append("| 元素 | 形态数 | 男性 | 女性 | 未知 | 图片合计 | 状态 |")
+        out.append("| --- | ---: | ---: | ---: | ---: | ---: | --- |")
+        buckets: dict[str, list[dict]] = {}
+        for r in rover:
+            elem = r["name"].split("·", 1)[1] if "·" in r["name"] else r["name"]
+            buckets.setdefault(elem, []).append(r)
+        for elem, items in sorted(buckets.items()):
+            n_m = sum(1 for r in items if r["sex"] == "男")
+            n_f = sum(1 for r in items if r["sex"] == "女")
+            n_u = sum(1 for r in items if r["sex"] not in ("男", "女"))
+            cnt = sum(r["count"] for r in items)
+            if n_m and n_f and not n_u:
+                state = "✅ 男女齐全"
+            elif n_m or n_f:
+                state = "⚠️ 缺一性别形态"
+            else:
+                state = "❓ 性别未公开"
+            out.append(
+                f"| {cell(elem)} | {len(items)} | {n_m} | {n_f} | {n_u} | {cnt} | {state} |"
+            )
+        out.append("")
+
+        lack = [r for r in rover if r["count"] < low_threshold]
+        if lack:
+            out.append(f"## 待补齐（< {low_threshold} 张）\n")
+            names = "、".join(f"{r['name']}（{sex_cell(r['sex'])}，{r['count']} 张）" for r in lack)
+            out.append(f"{names} 的图片数量偏少，建议优先补齐。\n")
+
+    out.append(ctx.footer([
+        f"- 「{ROVER_KEYWORD}」既计入男女分类，也在本页单独汇总，两处数据刻意重复。",
     ]))
     return _render(out)
 
@@ -436,9 +534,11 @@ def build_unknown_page(unknown: list[dict], ctx: Ctx) -> str:
     return _render(out)
 
 
-def build_catalog_page(catalog: dict, rows: list[dict], ctx: Ctx) -> str:
+def build_catalog_page(catalog: dict, rows: list[dict], ctx: Ctx, sex_map: dict | None = None) -> str:
     """角色名称与 ID 对照表：以 ww.nanoka.cc 的 character.json 为准（含本仓库尚未收录的角色）"""
     have = {r["id"]: r["count"] for r in rows}
+    sexes = dict(sex_map or {})
+    sexes.update({r["id"]: r["sex"] for r in rows})
     ids = sorted(catalog.keys(), key=lambda x: (0, int(x)) if str(x).isdigit() else (1, 0))
 
     out = [ctx.header(
@@ -455,8 +555,8 @@ def build_catalog_page(catalog: dict, rows: list[dict], ctx: Ctx) -> str:
     out.append("> 本仓库的目录名即角色 ID，例如 `custom_role_pile/1102/` 对应「散华」。"
                "「本仓库图片数」列中 `—` 表示尚未收录该角色的图片目录。\n")
     out.append("## 对照表\n")
-    out.append("| 角色 ID | 中文名 | 英文名 | 韩文名 | 日文名 | 本仓库图片数 |")
-    out.append("| ---: | --- | --- | --- | --- | ---: |")
+    out.append("| 角色 ID | 性别 | 中文名 | 英文名 | 韩文名 | 日文名 | 本仓库图片数 |")
+    out.append("| ---: | :-: | --- | --- | --- | --- | ---: |")
     for cid in ids:
         meta = catalog.get(cid) or {}
         zh = (meta.get("zh") or "").strip() or DASH
@@ -465,16 +565,22 @@ def build_catalog_page(catalog: dict, rows: list[dict], ctx: Ctx) -> str:
         ja = (meta.get("ja") or "").strip() or DASH
         cnt = have.get(str(cid))
         cell_cnt = DASH if cnt is None else str(cnt)
-        out.append(f"| {cid} | {cell(zh)} | {cell(en)} | {cell(ko)} | {cell(ja)} | {cell_cnt} |")
+        sex = sexes.get(str(cid))
+        sex_txt = sex_cell(sex) if sex else DASH
+        out.append(
+            f"| {cid} | {sex_txt} | {cell(zh)} | {cell(en)} | {cell(ko)} | {cell(ja)} | {cell_cnt} |"
+        )
     out.append("")
     out.append(ctx.footer())
     return _render(out)
 
 
-def build_all(rows: list[dict], ctx: Ctx, low_threshold: int, catalog: dict) -> dict[str, str]:
+def build_all(rows: list[dict], ctx: Ctx, low_threshold: int, catalog: dict,
+              sex_map: dict | None = None) -> dict[str, str]:
     female = [r for r in rows if r["sex"] == "女"]
     male = [r for r in rows if r["sex"] == "男"]
     unknown = [r for r in rows if r["sex"] == "未知"]
+    rover = [r for r in rows if is_rover(r)]
     low = sorted([r for r in rows if r["count"] < low_threshold], key=lambda r: (r["count"], int(r["id"])))
 
     pages: dict[str, str] = {
@@ -487,8 +593,9 @@ def build_all(rows: list[dict], ctx: Ctx, low_threshold: int, catalog: dict) -> 
         ),
         OUT_FEMALE: build_group_page("女性角色", female, ctx, "按性别筛出的女性角色明细。"),
         OUT_MALE: build_group_page("男性角色", male, ctx, "按性别筛出的男性角色明细。"),
+        OUT_ROVER: build_rover_page(rover, ctx, low_threshold),
         OUT_LOW: build_low_page(low, ctx, low_threshold),
-        OUT_CATALOG: build_catalog_page(catalog, rows, ctx),
+        OUT_CATALOG: build_catalog_page(catalog, rows, ctx, sex_map),
     }
     if unknown:
         pages[OUT_UNKNOWN] = build_unknown_page(unknown, ctx)
@@ -536,9 +643,21 @@ def main() -> int:
     if missing:
         print(f"[警告] {len(missing)} 个目录未在 ww.nanoka.cc 收录: {', '.join(missing)}")
 
+    # 对照表覆盖 ww.nanoka.cc 全量角色，缺目录的角色也要知道性别
+    known = {r["id"] for r in rows}
+    extra = [str(c) for c in catalog if str(c).isdigit() and str(c) not in known]
+    sex_map: dict[str, str] = {}
+    if extra:
+        def _sex_of(cid: str) -> str:
+            return overrides.get(cid) or fetch_sex(version, cid) or "未知"
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            sex_map = dict(zip(extra, pool.map(_sex_of, extra)))
+        print(f"[信息] 对照表补充性别: {len(sex_map)} 条")
+
     now = datetime.now(SGT).strftime("%Y-%m-%d %H:%M")
     ctx = Ctx(version, args.pile.name, now, args.repo)
-    pages = build_all(rows, ctx, args.low_threshold, catalog)
+    pages = build_all(rows, ctx, args.low_threshold, catalog, sex_map)
 
     changed = []
     for rel, content in pages.items():
@@ -552,6 +671,16 @@ def main() -> int:
         changed.append(rel)
         print(f"[写入] {rel}")
 
+    # 本次未生成的受管页面（如「性别未知」已无人）删掉，避免留下过期数据
+    for rel in MANAGED_PAGES:
+        if rel in pages:
+            continue
+        p = args.wiki / rel
+        if p.exists():
+            p.unlink()
+            changed.append(f"(删除) {rel}")
+            print(f"[删除] 本次未生成 {rel}")
+
     # 清理改版前的旧文件
     for legacy in LEGACY_FILES:
         p = args.wiki / legacy
@@ -564,12 +693,14 @@ def main() -> int:
     total_size = sum(r["size"] for r in rows)
     print(f"[统计] 角色 {len(rows)} 位 ｜ 图片 {total_count} 张 ｜ 占用 {fmt_size(total_size)}")
     print(
-        "[分类] 女 %d 位 ｜ 男 %d 位 ｜ 未知 %d 位 ｜ 待补齐 %d 位"
+        "[分类] 女 %d 位 ｜ 男 %d 位 ｜ 未知 %d 位 ｜ 待补齐 %d 位 ｜ %s %d 位"
         % (
             sum(1 for r in rows if r["sex"] == "女"),
             sum(1 for r in rows if r["sex"] == "男"),
             sum(1 for r in rows if r["sex"] == "未知"),
             sum(1 for r in rows if r["count"] < args.low_threshold),
+            ROVER_KEYWORD,
+            sum(1 for r in rows if is_rover(r)),
         )
     )
     print(f"[结果] {'更新 %d 个文件' % len(changed) if changed else '全部页面均无变化'}")

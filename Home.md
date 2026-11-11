@@ -11,8 +11,8 @@
 | 分区 | 你会在这里找到 |
 | --- | --- |
 | 📖 [使用教程](https://github.com/anyliew/ww_resources/wiki/教程-快速开始) | 每个素材目录怎么用、放在哪、怎么验证生效 |
-| 📊 [资源统计](https://github.com/anyliew/ww_resources/wiki/鸣潮角色面板图资源统计) | 角色面板图的数量与体积盘点、待补齐清单（每次更新自动刷新） |
-| 🔖 [参考](https://github.com/anyliew/ww_resources/wiki/角色名称与ID对照表) | 角色 ID 与中 / 英 / 韩 / 日文名称对照 |
+| 📊 [资源统计](https://github.com/anyliew/ww_resources/wiki/鸣潮角色面板图资源统计) | 角色面板图的数量与体积盘点（含性别标注）、漂泊者各形态、待补齐清单（每次更新自动刷新） |
+| 🔖 [参考](https://github.com/anyliew/ww_resources/wiki/角色名称与ID对照表) | 角色 ID 与中 / 英 / 韩 / 日文名称、性别对照 |
 
 ## 🚀 我想…
 
@@ -24,6 +24,7 @@
 | 换个帮助菜单的图标 | [帮助图标](https://github.com/anyliew/ww_resources/wiki/教程-帮助图标) |
 | 让服务器自动跟着仓库更新 | [Debian 部署与定时更新](https://github.com/anyliew/ww_resources/wiki/教程-Debian部署与定时更新) |
 | 查某个角色 ID 叫什么、还差多少张图 | [资源统计](https://github.com/anyliew/ww_resources/wiki/鸣潮角色面板图资源统计) |
+| 核对主角（漂泊者）各元素 / 男女立绘是否补齐 | [漂泊者各形态](https://github.com/anyliew/ww_resources/wiki/统计-漂泊者) |
 
 ## 📦 仓库里有什么
 
