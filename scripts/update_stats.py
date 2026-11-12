@@ -230,9 +230,9 @@ def sex_cell(sex: str) -> str:
     return sex if sex in ("男", "女") else "未知"
 
 
-def table(rows: list[dict], low_threshold: int | None = None) -> str:
-    head = "| # | 角色 | 英文名 | 韩文名 | 日文名 | 角色 ID | 性别 | 图片数量 | 图片大小 |"
-    align = "| ---: | --- | --- | --- | --- | ---: | :-: | ---: | ---: |"
+def table(rows: list[dict], ctx: "Ctx", low_threshold: int | None = None) -> str:
+    head = "| # | 角色 | 英文名 | 韩文名 | 日文名 | 角色 ID | 性别 | 图片数量 | 图片大小 | 图片链接 |"
+    align = "| ---: | --- | --- | --- | --- | ---: | :-: | ---: | ---: | :-: |"
     if low_threshold is not None:
         head += " 还需补足 |"
         align += " ---: |"
@@ -245,14 +245,15 @@ def table(rows: list[dict], low_threshold: int | None = None) -> str:
         total_size += r["size"]
         line = (
             f"| {i} | {cell(r['name'])} | {cell(r['en'])} | {cell(r['ko'])} | {cell(r['ja'])} "
-            f"| {r['id']} | {sex_cell(r['sex'])} | {r['count']} | {fmt_size(r['size'])} |"
+            f"| {r['id']} | {sex_cell(r['sex'])} | {r['count']} | {fmt_size(r['size'])} "
+            f"| [查看]({ctx.pile_url(r['id'])}) |"
         )
         if low_threshold is not None:
             line += f" {max(0, low_threshold - r['count'])} |"
         lines.append(line)
 
     footer = (
-        f"| | **合计（{len(rows)} 位）** | | | | | | **{total_count}** | **{fmt_size(total_size)}** |"
+        f"| | **合计（{len(rows)} 位）** | | | | | | **{total_count}** | **{fmt_size(total_size)}** | |"
     )
     if low_threshold is not None:
         footer += " |"
@@ -267,10 +268,17 @@ class Ctx:
         self.version = version
         self.pile_name = pile_name
         self.now = now
+        self.repo = repo
+        self.branch = "main"
         self.base = f"https://github.com/{repo}/wiki"
+        # 角色图片目录在 GitHub 上的路径，用于表格最后一列「图片链接」
+        self.pile_base = f"https://github.com/{repo}/tree/{self.branch}/{pile_name}"
 
     def url(self, page: str) -> str:
         return f"{self.base}/{page}"
+
+    def pile_url(self, cid: str) -> str:
+        return f"{self.pile_base}/{cid}"
 
     def nav(self) -> str:
         return (
@@ -284,7 +292,7 @@ class Ctx:
         parts = [
             f"# {title}",
             "",
-            "> 🤖 本页由 GitHub Actions 自动生成，**请勿手动编辑**（改动会在下次同步时被覆盖）。",
+            "> 🤖 本页由 GitHub Actions 自动生成。",
             ">",
             f"> 最后更新：{self.now} (SGT) ｜ 数据版本：`{self.version}`（[ww.nanoka.cc]({SITE_URL})）"
             f" ｜ 统计目录：`{self.pile_name}`",
@@ -309,7 +317,8 @@ class Ctx:
         return "\n---\n\n## 说明\n\n" + "\n".join(bullets) + "\n"
 
 
-def section(title: str, items: list[dict], note: str = "", low_threshold: int | None = None) -> str:
+def section(title: str, items: list[dict], ctx: "Ctx", note: str = "",
+            low_threshold: int | None = None) -> str:
     if not items:
         return f"## {title}\n\n暂无数据。\n"
     cnt = sum(r["count"] for r in items)
@@ -318,7 +327,7 @@ def section(title: str, items: list[dict], note: str = "", low_threshold: int | 
     if note:
         head += f"> {note}\n\n"
     head += f"共 **{len(items)}** 位角色，**{cnt}** 张图片，占用 **{fmt_size(size)}**。\n\n"
-    return head + table(items, low_threshold) + "\n"
+    return head + table(items, ctx, low_threshold) + "\n"
 
 
 def _render(parts: list[str]) -> str:
@@ -400,12 +409,12 @@ def build_overview(rows: list[dict], ctx: Ctx, low_threshold: int) -> str:
 
     top = sorted(rows, key=lambda r: (-r["count"], int(r["id"])))[:10]
     out.append("## 图片数量 Top 10\n")
-    out.append("| 排名 | 角色 | 角色 ID | 性别 | 图片数量 | 图片大小 |")
-    out.append("| ---: | --- | ---: | :-: | ---: | ---: |")
+    out.append("| 排名 | 角色 | 角色 ID | 性别 | 图片数量 | 图片大小 | 图片链接 |")
+    out.append("| ---: | --- | ---: | :-: | ---: | ---: | :-: |")
     for i, r in enumerate(top, 1):
         out.append(
             f"| {i} | {cell(r['name'])} | {r['id']} | {sex_cell(r['sex'])} "
-            f"| {r['count']} | {fmt_size(r['size'])} |"
+            f"| {r['count']} | {fmt_size(r['size'])} | [查看]({ctx.pile_url(r['id'])}) |"
         )
     out.append("")
 
@@ -437,7 +446,7 @@ def build_overview(rows: list[dict], ctx: Ctx, low_threshold: int) -> str:
 
 def build_group_page(title: str, items: list[dict], ctx: Ctx, intro: str) -> str:
     out = [ctx.header(title, intro)]
-    out.append(section(title, items))
+    out.append(section(title, items, ctx))
     out.append(ctx.footer())
     return _render(out)
 
@@ -459,7 +468,7 @@ def build_low_page(low: list[dict], ctx: Ctx, low_threshold: int) -> str:
             f"共 **{len(low)}** 位角色，现有 **{cnt}** 张图片（{fmt_size(size)}），"
             f"全部补齐到 {low_threshold} 张还需 **{need}** 张。\n"
         )
-        out.append(table(low, low_threshold))
+        out.append(table(low, ctx, low_threshold))
         out.append("")
         out.append("## 按缺口排序\n")
         out.append("| 角色 | 角色 ID | 性别 | 现有 | 缺 |")
@@ -484,7 +493,7 @@ def build_rover_page(rover: list[dict], ctx: Ctx, low_threshold: int) -> str:
         "因此同一元素会出现两个 ID，这里一并列出方便核对是否成对补齐。",
     )]
     rover = sorted(rover, key=lambda r: int(r["id"]))
-    out.append(section(f"{ROVER_KEYWORD}各形态", rover, low_threshold=low_threshold))
+    out.append(section(f"{ROVER_KEYWORD}各形态", rover, ctx, low_threshold=low_threshold))
 
     if rover:
         # 按元素（名字里「·」之后的部分）分组，检查男女是否成对
@@ -529,7 +538,7 @@ def build_unknown_page(unknown: list[dict], ctx: Ctx) -> str:
         "官方档案尚未公开这些角色的性别（ww.nanoka.cc 返回 `Stay tuned`），"
         "可在脚本 `OVERRIDES` 中补充，或用 `--override <ID>=男/女` 临时指定。",
     )]
-    out.append(section("性别未知", unknown))
+    out.append(section("性别未知", unknown, ctx))
     out.append(ctx.footer())
     return _render(out)
 
